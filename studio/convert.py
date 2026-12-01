@@ -442,11 +442,13 @@ def push(pid):
         pushed.append(ch["id"])
     with _check_lock:  # build the staging tree exactly as the app's release build would
         bc.errors.clear()
-        bc.CONTENT, real_content = PUSH_ROOT, bc.CONTENT
+        # PUSH_ROOT is .../push/content, so names come out as in Scol: content/...
+        real = bc.CONTENT, bc.ROOT
+        bc.CONTENT, bc.ROOT = PUSH_ROOT, PUSH_ROOT.parent
         try:
             bundle = bc.build()
         finally:
-            bc.CONTENT = real_content
+            bc.CONTENT, bc.ROOT = real
         problems = list(bc.errors)
         bc.errors.clear()
     if not problems:
@@ -462,13 +464,21 @@ JOBS = DATA / "jobs"
 
 def _save_job(job):
     JOBS.mkdir(parents=True, exist_ok=True)
-    (JOBS / f"{job['id']}.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+    # Written whole, then swapped in, so the History page never reads a half-written file.
+    tmp = JOBS / f"{job['id']}.json.tmp"
+    tmp.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(JOBS / f"{job['id']}.json")
 
 
 def jobs():
     if not JOBS.exists():
         return []
-    out = [json.loads(f.read_text(encoding="utf-8")) for f in JOBS.glob("*.json")]
+    out = []
+    for f in JOBS.glob("*.json"):
+        try:
+            out.append(json.loads(f.read_text(encoding="utf-8")))
+        except (ValueError, OSError):
+            continue  # being written right now; it shows on the next look
     return sorted(out, key=lambda j: -j["started"])
 
 

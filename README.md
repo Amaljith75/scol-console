@@ -1,5 +1,9 @@
 # Scol Console
 
+> **Using the console:** see [studio/README.md](studio/README.md): set up once, then upload a textbook PDF,
+> review its levels in a phone running the real Scol app, approve, and **Publish to Scol**.
+> The Scol app itself is built and released from [Amaljith75/scol](https://github.com/Amaljith75/scol).
+
 **A platform for adding new lessons/features and push to scol app.**
 Has built-in android emulator to test the updates made here
 <img src="app/branding/logo.png" width="96" alt="Scol">

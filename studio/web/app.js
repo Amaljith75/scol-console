@@ -61,10 +61,11 @@ function render() { return (render.q = (render.q || Promise.resolve()).then(draw
 async function draw() {
   const h = location.hash.slice(1) || '/';
   const m = h.match(/^\/p\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/);
-  const tab = h.startsWith('/providers') ? 'providers' : h.startsWith('/history') ? 'history' : h.startsWith('/textbooks') || m ? 'textbooks' : 'overview';
+  const tab = h.startsWith('/scol') ? 'scol' : h.startsWith('/providers') ? 'providers' : h.startsWith('/history') ? 'history' : h.startsWith('/textbooks') || m ? 'textbooks' : 'overview';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === tab));
   try {
     if (m) return await projectPage(m[1], m[2], m[3]);
+    if (tab === 'scol') return await scolPage();
     if (tab === 'providers') return await providersPage();
     if (tab === 'history') return await historyPage();
     if (tab === 'textbooks') return await textbooksPage();
@@ -109,7 +110,7 @@ async function overviewPage() {
   const t = k => o.projects.reduce((s, p) => s + (p[k] || 0), 0);
   const lessons = t('lessons'), approved = t('approved');
   view.innerHTML = `
-    <h1>Overview</h1><p class="sub">Textbooks turned into Scol levels. Everything stays in staging until Scol is connected.</p>
+    <h1>Overview</h1><p class="sub">Textbooks turned into Scol levels. Approved chapters go into the app with "Publish to Scol" (set up on the <a href="#/scol">Scol</a> page).</p>
     <div class="kpis">
       ${kpi('Textbooks', o.projects.length)}${kpi('Chapters', t('chapters'))}${kpi('Lessons (levels)', lessons)}
       ${kpi('Approved', approved, lessons ? approved / lessons : 0)}${kpi('AI calls', o.ai.calls)}
@@ -133,7 +134,7 @@ async function overviewPage() {
       ${o.ai.by_provider.length ? `<table><tr><th>Provider · model</th><th>Calls</th><th>Pictures</th><th>Tokens in</th><th>Tokens out</th><th>AI time</th></tr>
       ${o.ai.by_provider.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${b.calls}</td><td>${b.images}</td><td>${short(b.in)}</td><td>${short(b.out)}</td><td>${dur(b.seconds)}</td></tr>`).join('')}</table>`
       : '<p class="sub">No AI calls yet.</p>'}
-      <p class="sub" style="margin:14px 0 0">Push target: <code>${esc(o.push_target)}</code></p>
+      <p class="sub" style="margin:14px 0 0">Publishing goes to <a href="https://github.com/Amaljith75/scol" target="_blank" rel="noopener">Amaljith75/scol</a>; "Test build" only builds locally (<code>${esc(o.push_target)}</code>).</p>
     </div>`;
 }
 const kpi = (label, num, frac) => `<div class="card kpi"><div class="label">${label}</div><div class="num">${num}</div>${frac !== undefined ? `<div class="bar"><i style="width:${Math.round(frac * 100)}%"></i></div>` : ''}</div>`;
@@ -237,6 +238,57 @@ async function textbooksPage() {
 }
 
 // ---------- providers ----------
+// ---------- the link to the Scol app ----------
+let SCOL = null;
+async function loadScol() {
+  try { SCOL = await api('GET', '/scol'); } catch { SCOL = null; }
+  const b = $('#scolbadge'); if (!b) return SCOL;
+  const ok = SCOL && SCOL.synced && SCOL.phone && SCOL.github;
+  b.textContent = !SCOL ? '● Scol: not reachable' : ok ? `● Connected to Scol (${SCOL.scol_commit})` : '● Scol: finish setting up';
+  b.className = 'staging' + (ok ? ' ok' : '');
+  b.onclick = () => (location.hash = '#/scol');
+  return SCOL;
+}
+loadScol();
+
+async function scolPage() {
+  const s = await loadScol() || {};
+  const tick = (done, text) => `<span class="chip ${done ? 'ok' : 'warn'}">${done ? '✓' : '!'} ${text}</span>`;
+  view.innerHTML = `
+    <h1>Scol</h1><p class="sub">This console writes lessons for the Scol app (<a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">${esc(s.repo)}</a>).
+      Three things connect it: Scol's lessons and checker, the Scol app for the phone preview, and a GitHub token to publish.</p>
+    <div class="grid2">
+      <div class="card"><h2>1. Lessons and checker</h2>
+        <p>${tick(s.synced, s.synced ? `synced ${when(s.synced)} · Scol ${esc(s.scol_commit)} · ${s.synced_files} files` : 'not synced yet')}</p>
+        <p class="sub">Brings in Scol's own lesson checker and every published lesson, so new lessons follow the app's
+          current format and fit beside the chapters children already have. Sync before converting a new textbook.</p>
+        <button class="btn dark" id="s-sync">Sync from Scol</button></div>
+      <div class="card"><h2>2. Scol app for the phone preview</h2>
+        <p>${tick(s.phone, s.phone ? (s.phone_at ? `downloaded ${when(s.phone_at)}` : 'ready') : 'not downloaded yet')}</p>
+        <p class="sub">The real Scol app, for the browser, from Scol's latest build. The phone on each lesson page then shows
+          the lesson exactly as a child sees it. Download it again after each new Scol build.</p>
+        <button class="btn dark" id="s-phone">${s.phone ? 'Update the Scol app' : 'Download the Scol app'}</button></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>3. Publishing</h2>
+      <p>${tick(s.github, s.github ? `GitHub token saved (${esc(s.github_token)})` : 'no GitHub token yet')}</p>
+      <p class="sub">"Publish to Scol" on a textbook sends its fully approved chapters into Scol's <code>content/</code> folder in one change.
+        Make a token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Settings → Developer settings → Fine-grained tokens</a>:
+        Repository access: only <b>${esc(s.repo)}</b>; Permissions: <b>Contents: Read and write</b>. It is kept on this computer only (<code>studio/data</code>).</p>
+      <div class="row"><input id="s-token" type="password" placeholder="${s.github ? 'Paste a new token to replace it' : 'github_pat_...'}" autocomplete="off" style="max-width:420px">
+        <button class="btn primary" id="s-save">Save token</button>
+        ${s.github ? '<button class="btn small danger" id="s-forget">Remove token</button>' : ''}</div>
+      ${s.last_publish ? `<p class="sub" style="margin-top:12px">Last publish: ${when(s.last_publish.at)} · ${(s.last_publish.published || []).map(esc).join(', ')}
+        ${s.last_publish.url ? ` · <a href="${esc(s.last_publish.url)}" target="_blank" rel="noopener">${esc(s.last_publish.commit)}</a>` : ''}</p>` : ''}
+    </div>`;
+  $('#s-sync').onclick = e => busy(e.target, 'Syncing', async () => { await api('POST', '/scol/sync'); APP = null; toast('Synced with Scol'); scolPage(); });
+  $('#s-phone').onclick = e => busy(e.target, 'Downloading', async () => { await api('POST', '/scol/phone'); toast('Scol app ready for the phone preview'); scolPage(); });
+  $('#s-save').onclick = e => {
+    const t = $('#s-token').value.trim(); if (!t) return toast('Paste the token first', true);
+    busy(e.target, 'Saving', async () => { await api('POST', '/scol/settings', { github_token: t }); toast('Token saved'); scolPage(); });
+  };
+  if ($('#s-forget')) $('#s-forget').onclick = e => busy(e.target, 'Removing', async () => { await api('POST', '/scol/settings', { github_token: '' }); scolPage(); });
+}
+
 async function providersPage() {
   const { providers } = await api('GET', '/providers');
   let list = providers.map(p => ({ use: 'text', ...p }));
@@ -283,6 +335,7 @@ async function providersPage() {
 // ---------- project workspace ----------
 let P = null, L = null, mode = 'blocks', blocks = [], focusBlock = null;
 async function projectPage(pid, cid, lname) {
+  CUR = null;
   P = await api('GET', `/projects/${pid}`);
   const pv = await api('GET', '/providers');
   const chs = P.chapter_list;
@@ -293,7 +346,8 @@ async function projectPage(pid, cid, lname) {
       <label class="mini">Text AI<select id="p-prov">${sel('text', P.provider) || '<option>(none)</option>'}</select></label>
       <label class="mini">Picture AI<select id="p-img">${sel('image', P.image_provider, 'None')}</select></label>
       ${P.has_pdf ? `<button class="btn dark" id="p-find">Find chapters</button><button class="btn" id="p-gen-all">Convert all chapters</button>` : ''}
-      <button class="btn lime" id="p-push">Push to Scol (staging)</button>
+      <button class="btn small" id="p-push" title="Builds the approved chapters with Scol's builder, without sending anything">Test build</button>
+      <button class="btn lime" id="p-publish" title="Sends the fully approved chapters into the Scol app">Publish to Scol</button>
       <button class="btn small danger" id="p-del">Delete</button></div>
     <p class="sub">${esc(BOARDS[P.board] || P.board)} · Class ${esc(P.class)} · ${esc(P.subject)} · ${P.pages ? P.pages + ' pages' : 'copy of existing Scol lessons'}
       ${P.scanned_pages ? ` · <span class="chip warn">${P.scanned_pages} scanned pages: use Gemini or Claude</span>` : ''}
@@ -327,6 +381,11 @@ async function projectPage(pid, cid, lname) {
     busy(e.target, 'Starting', () => startJob(pid, 'generate', todo));
   };
   $('#p-push').onclick = e => busy(e.target, 'Building', async () => showPush(await api('POST', `/projects/${pid}/push`)));
+  $('#p-publish').onclick = e => {
+    if (!SCOL?.github) { toast('Add your GitHub token on the Scol page first.', true); location.hash = '#/scol'; return; }
+    if (!confirm('Send the fully approved chapters of this textbook into the Scol app? Children get them the next time the app opens with internet.')) return;
+    busy(e.target, 'Publishing', async () => showPublish(await api('POST', `/projects/${pid}/publish`)));
+  };
   $('#p-del').onclick = async () => {
     if (!confirm(`Delete "${P.title || P.id}" and all its chapters, lessons and pictures? This cannot be undone.`)) return;
     await api('DELETE', `/projects/${pid}`); location.hash = '#/textbooks';
@@ -354,6 +413,18 @@ function showPush(r) {
     <p><b>Pushed:</b> ${r.pushed.map(esc).join(', ') || 'none'}</p>
     <p><b>Skipped:</b> ${r.skipped.map(esc).join('; ') || 'none'}</p>
     <p class="sub">Staging folder: <code>${esc(r.target)}</code> plus <code>bundle.json</code> beside it. Scol's real <code>content/</code> was not changed.</p>`;
+}
+
+function showPublish(r) {
+  $('#editor').innerHTML = `<h2>${r.unchanged ? 'Already in Scol' : 'Published to Scol'}</h2>
+    <div class="problems ok">${r.unchanged
+      ? 'These chapters are already in Scol exactly as they are here. Nothing was sent.'
+      : `Sent <b>${r.files}</b> files in one change: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.commit)}</a>.`}</div>
+    <p><b>Chapters:</b> ${r.published.map(esc).join(', ') || 'none'}</p>
+    <p><b>Not sent (not fully approved):</b> ${r.waiting.map(esc).join('; ') || 'none'}</p>
+    <p class="sub">What happens now: Scol checks the lessons and builds them into the app (a few minutes, see the Actions tab
+    on GitHub). Phones get the new levels the next time Scol opens with internet; no new APK is needed. The "Make pictures"
+    run draws any missing pictures.</p>`;
 }
 
 function chapterEditor(pid, c) {
@@ -457,6 +528,7 @@ const serialize = bs => bs.map(b => [b.kind === 'header' ? null : `## ${b.kind}`
   ...b.fields.map(([k, v]) => k === '#' ? `# ${v}` : `${k}: ${v}`)].filter(x => x !== null).join('\n')).join('\n\n') + '\n';
 
 async function lessonEditor(pid, cid, name, data) {
+  CUR = { pid, cid, name };
   L = data || await api('GET', `/projects/${pid}/chapters/${cid}/lessons/${enc(name)}`);
   blocks = parseBlocks(L.text); focusBlock = null;
   const base = `/projects/${pid}/chapters/${cid}/lessons/${enc(name)}`;
@@ -580,7 +652,7 @@ async function setupTutorPicker() {
   TUTOR = APP.tutors.find(t => t.id === saved) || APP.tutors[0];
   sel.innerHTML = APP.tutors.map(t => `<option value="${t.id}" ${t.id === TUTOR.id ? 'selected' : ''}>Tutor: ${esc(t.name.en)}</option>`).join('') +
     `<option value="__lang" disabled>──</option>`;
-  sel.onchange = () => { TUTOR = APP.tutors.find(t => t.id === sel.value); try { localStorage.setItem('scol-tutor', TUTOR.id); } catch { /* */ } if (G) play(G.lesson); else idleScreen(); };
+  sel.onchange = () => { TUTOR = APP.tutors.find(t => t.id === sel.value); try { localStorage.setItem('scol-tutor', TUTOR.id); } catch { /* */ } if (SCOL?.phone && CUR && L) play(L.lesson); else if (G) play(G.lesson); else idleScreen(); };
 }
 function idleScreen(msg = 'Open a lesson to see it as a child sees it.') {
   const scr = $('#screen'); if (!scr) return;
@@ -588,7 +660,22 @@ function idleScreen(msg = 'Open a lesson to see it as a child sees it.') {
   const go = () => !$('#cel-av') ? null : TUTOR ? $('#cel-av').append(creature(TUTOR, 140)) : setTimeout(go, 100); go();
 }
 
+// The phone preview: the real Scol app (downloaded on the Scol page) showing this lesson from this textbook,
+// exactly as a child will see it. Until it is downloaded, the older simulation below stands in.
+let CUR = null; // the lesson open in the editor: {pid, cid, name}
 function play(lesson, startAt = 0) {
+  if (SCOL?.phone && CUR && $('#screen')) return realPhone(lesson);
+  return simulate(lesson, startAt);
+}
+function realPhone(lesson) {
+  const lang = P.lang === 'ml' ? 'ml' : 'en';
+  const id = `${P.board}/class-${P.class}/${P.subject}/${CUR.cid}/${CUR.name.replace(/\.md$/, '')}`;
+  const url = `/phone/index.html?bundle=${enc(`/api/preview/${CUR.pid}`)}&lesson=${enc(id)}&lang=${lang}&tutor=${enc(TUTOR?.id || '')}&t=${Date.now()}`;
+  $('#screen').innerHTML = lesson
+    ? `<iframe title="Scol app preview" src="${url}" style="width:100%;height:100%;border:0;border-radius:inherit;background:#F6F1E7"></iframe>`
+    : `<div class="cel" style="background:var(--cream)"><p style="color:#6B6F80;font-weight:600;text-align:center;padding:16px">Fix the problems to preview this lesson in the Scol app.</p></div>`;
+}
+function simulate(lesson, startAt = 0) {
   if (!$('#screen')) return;
   if (!lesson) { G = null; return idleScreen('Fix the problems to preview this lesson.'); }
   if (!TUTOR) return setTimeout(() => play(lesson, startAt), 100);

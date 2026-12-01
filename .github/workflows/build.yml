@@ -1,90 +1,22 @@
-name: Build Scol
+name: Check the console
 
-# Runs every time something is pushed: checks the lessons, tests the app,
-# builds the Android app, and publishes it under Releases.
+# Runs the Scol Console's tests on every change. The Scol app itself is built and released
+# from github.com/Amaljith75/scol; this repository only holds the console.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check lessons and build the lesson bundle
-        run: python3 tools/build_content.py
-
-      - name: Save the lesson bundle so installed apps can pick up new lessons
-        if: github.event_name != 'pull_request'
-        run: |
-          if ! git diff --quiet -- app/assets/content/bundle.json; then
-            git config user.name "scol-bot"
-            git config user.email "scol-bot@users.noreply.github.com"
-            git add app/assets/content/bundle.json
-            git commit -m "Update lesson bundle [skip ci]"
-            git pull -q --rebase origin main
-            git push
-          fi
-
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-python@v5
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Prepare Android project
-        working-directory: app
-        run: |
-          flutter create --platforms=android --org com.scolapp --project-name scol .
-          rm -f test/widget_test.dart
-          python3 ../tools/patch_android.py .
-          flutter pub get
-
-      - name: Analyze and test
-        working-directory: app
-        run: |
-          flutter analyze --no-fatal-infos
-          flutter test
-
-      - name: Build Android app
-        working-directory: app
-        run: |
-          flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk ../scol.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: scol-apk
-          path: scol.apk
-
-      - name: Publish under Releases
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest scol.apk --title "Scol - latest test build" \
-            --notes "Latest test build of the Scol Android app. Download scol.apk on an Android phone and open it to install."
-          # A numbered release for each new version in app/pubspec.yaml (e.g. 1.0.0+2 -> "Scol V1 build 2").
-          VERSION=$(grep '^version:' app/pubspec.yaml | sed 's/version: *//')
-          NAME=${VERSION%%+*}; BUILD=${VERSION##*+}; TAG="v${NAME}-build${BUILD}"
-          FILE="scol-v${NAME%%.*}-build${BUILD}.apk"
-          cp scol.apk "$FILE"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # same version number: keep the release, replace the file with the newest build
-            gh release upload "$TAG" "$FILE" --clobber
-          else
-            gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" \
-              --title "Scol V${NAME%%.*} build ${BUILD}" \
-              --notes "Scol V${NAME%%.*} build ${BUILD}. Download the .apk file on an Android phone and open it to install."
-          fi
+          python-version: "3.12"
+      - name: Install
+        run: pip install -q -r studio/requirements.txt
+      - name: Console tests
+        run: python studio/test_studio.py
