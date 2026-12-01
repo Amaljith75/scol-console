@@ -48,6 +48,25 @@ def _post(url, body, headers, timeout=900):
         raise AIError(f"could not reach {url.split('?')[0]}: {e}") from e
 
 
+# Gemini models Google has retired, and the model it named instead (filled in as the console meets them).
+_RENAMED = {}
+
+
+def _gemini(base, model, body, key):
+    """Calls a Gemini model. When Google says a model is no longer available and names the one to use
+    instead ("Please update your code to use models/gemini-..."), retries once with that model and keeps
+    using it, so an old model name in a provider does not stop a conversion."""
+    model = _RENAMED.get(model, model)
+    try:
+        return _post(f"{base}/v1beta/models/{model}:generateContent", body, {"x-goog-api-key": key})
+    except AIError as e:
+        m = re.search(r"use models/([A-Za-z0-9._-]+)", str(e))
+        if not str(e).startswith("404") or not m or m.group(1) == model:
+            raise
+        _RENAMED[model] = m.group(1)
+        return _post(f"{base}/v1beta/models/{m.group(1)}:generateContent", body, {"x-goog-api-key": key})
+
+
 def ask(p, system, user, pdf=None, temperature=0.3):
     """Returns (text, usage). p is a provider: {name, kind, base_url, model, api_key}."""
     w, base = _base(p)
@@ -70,10 +89,10 @@ def ask(p, system, user, pdf=None, temperature=0.3):
         parts = [{"text": user}]
         if pdf:
             parts.append({"inline_data": {"mime_type": "application/pdf", "data": base64.b64encode(pdf).decode()}})
-        r = _post(f"{base}/v1beta/models/{model}:generateContent", {
+        r = _gemini(base, model, {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": parts}],
-            "generationConfig": {"temperature": temperature}}, {"x-goog-api-key": key})
+            "generationConfig": {"temperature": temperature}}, key)
         try:
             text = "".join(x.get("text", "") for x in r["candidates"][0]["content"]["parts"])
         except (KeyError, IndexError, TypeError) as e:
@@ -105,9 +124,9 @@ def image(p, prompt):
     model, key = p["model"], p.get("api_key", "")
     t0 = time.time()
     if w == "gemini":
-        r = _post(f"{base}/v1beta/models/{model}:generateContent", {
+        r = _gemini(base, model, {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}, {"x-goog-api-key": key})
+            "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}, key)
         parts = ((r.get("candidates") or [{}])[0].get("content") or {}).get("parts", [])
         data = next((x.get("inlineData") or x.get("inline_data") for x in parts if x.get("inlineData") or x.get("inline_data")), None)
         if not data:

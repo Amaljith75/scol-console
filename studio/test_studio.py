@@ -97,6 +97,30 @@ class Studio(unittest.TestCase):
         shutil.rmtree(cv.DATA)
         cv.DATA, cv.PROJECTS, cv.PUSH_ROOT, cv.JOBS = self.old
 
+    def test_retired_gemini_model_switches_to_the_one_google_names(self):
+        urls = []
+
+        def fake_post(url, body, headers, timeout=900):
+            urls.append(url)
+            if "gemini-2.5-flash:" in url:
+                raise ai.AIError('404 from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent: '
+                                 '{ "error": { "code": 404, "message": "This model models/gemini-2.5-flash is no longer available '
+                                 'to new users. Please update your code to use models/gemini-3.8-flash for the latest features." } }')
+            return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+        real = ai._post
+        ai._post = fake_post
+        try:
+            p = {"name": "g", "kind": "gemini", "model": "gemini-2.5-flash", "api_key": "k"}
+            text, _ = ai.ask(p, "s", "u")
+            self.assertEqual(text, "ok")
+            self.assertIn("gemini-3.8-flash:", urls[-1])
+            ai.ask(p, "s", "u")  # next time it goes straight to the new model
+            self.assertIn("gemini-3.8-flash:", urls[-1])
+            self.assertEqual(len(urls), 3)
+        finally:
+            ai._post = real
+            ai._RENAMED.clear()
+
     # ---------- the link to Scol (GitHub is faked; nothing leaves this computer) ----------
 
     def _maths_project(self):

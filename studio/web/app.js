@@ -17,7 +17,7 @@ const TEMPLATES = {
 };
 // Ready-made providers. Model names are only suggestions: type any model the provider offers.
 const PRESETS = [
-  { name: 'Gemini (text)', kind: 'gemini', model: 'gemini-2.5-flash', use: 'text' },
+  { name: 'Gemini (text)', kind: 'gemini', model: 'gemini-3.8-flash', use: 'text' },
   { name: 'Gemini (pictures)', kind: 'gemini', model: 'gemini-2.5-flash-image', use: 'image' },
   { name: 'Claude', kind: 'anthropic', model: 'claude-sonnet-5-5', use: 'text' },
   { name: 'OpenAI', kind: 'openai', model: 'gpt-4o-mini', use: 'text' },
