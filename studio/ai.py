@@ -48,6 +48,58 @@ def _post(url, body, headers, timeout=900):
         raise AIError(f"could not reach {url.split('?')[0]}: {e}") from e
 
 
+# Gemini models Google has retired, and the model it named instead (filled in as the console meets them).
+_RENAMED = {}
+
+
+GEMINI_FALLBACK = "gemini-flash-latest"  # Google's alias for its current Flash model
+# Free models to try, in order, when the chosen one is busy ("high demand", 503) or out of quota (429).
+GEMINI_BACKUPS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest"]
+_WAITS = (4, 12)  # seconds to wait before trying a busy model again
+
+
+def _gemini_once(base, model, body, key):
+    """Calls one Gemini model. A retired model switches to the one Google names (or its current Flash)."""
+    model = _RENAMED.get(model, model)
+    try:
+        return _post(f"{base}/v1beta/models/{model}:generateContent", body, {"x-goog-api-key": key})
+    except AIError as e:
+        text = str(e)
+        retired = text.startswith("404") and ("no longer available" in text or "not found" in text.lower())
+        if not retired:
+            raise
+        m = re.search(r"use models/([A-Za-z0-9._-]+)", text)
+        new = m.group(1) if m else GEMINI_FALLBACK
+        if new == model:
+            raise
+        _RENAMED[model] = new
+        return _post(f"{base}/v1beta/models/{new}:generateContent", body, {"x-goog-api-key": key})
+
+
+def _busy(e):
+    return str(e).startswith(("503", "429", "500")) or "high demand" in str(e) or "overloaded" in str(e).lower()
+
+
+def _gemini(base, model, body, key, sleep=time.sleep):
+    """Calls Gemini and copes on its own: a retired model switches to its replacement; a busy model
+    (503 "high demand", 429 out of quota) is tried again after a short wait, and then the other free
+    Gemini models are tried in turn. Only when every one is busy does the error reach the page."""
+    tried = []
+    for m in [model] + [b for b in GEMINI_BACKUPS if b != _RENAMED.get(model, model) and b != model]:
+        for wait in (0,) + (_WAITS if m == model else ()):
+            if wait:
+                sleep(wait)
+            try:
+                return _gemini_once(base, m, body, key)
+            except AIError as e:
+                if not _busy(e):
+                    raise
+                tried.append(f"{m}: {str(e)[:120]}")
+                if str(e).startswith("429"):
+                    break  # out of quota: waiting a few seconds will not help; next model
+    raise AIError("Every Gemini model was busy or out of quota. Try again in a few minutes. " + " | ".join(tried[-3:]))
+
+
 def ask(p, system, user, pdf=None, temperature=0.3):
     """Returns (text, usage). p is a provider: {name, kind, base_url, model, api_key}."""
     w, base = _base(p)
@@ -70,10 +122,10 @@ def ask(p, system, user, pdf=None, temperature=0.3):
         parts = [{"text": user}]
         if pdf:
             parts.append({"inline_data": {"mime_type": "application/pdf", "data": base64.b64encode(pdf).decode()}})
-        r = _post(f"{base}/v1beta/models/{model}:generateContent", {
+        r = _gemini(base, model, {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": parts}],
-            "generationConfig": {"temperature": temperature}}, {"x-goog-api-key": key})
+            "generationConfig": {"temperature": temperature}}, key)
         try:
             text = "".join(x.get("text", "") for x in r["candidates"][0]["content"]["parts"])
         except (KeyError, IndexError, TypeError) as e:
@@ -105,9 +157,9 @@ def image(p, prompt):
     model, key = p["model"], p.get("api_key", "")
     t0 = time.time()
     if w == "gemini":
-        r = _post(f"{base}/v1beta/models/{model}:generateContent", {
+        r = _gemini(base, model, {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}, {"x-goog-api-key": key})
+            "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}, key)
         parts = ((r.get("candidates") or [{}])[0].get("content") or {}).get("parts", [])
         data = next((x.get("inlineData") or x.get("inline_data") for x in parts if x.get("inlineData") or x.get("inline_data")), None)
         if not data:

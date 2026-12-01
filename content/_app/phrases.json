@@ -1,15 +1,193 @@
 {
-  "lookAgain": { "en": "Look at it once more, slowly.", "ml": "പതുക്കെ ഒന്നുകൂടി നോക്കൂ." },
-  "tryLater": { "en": "We will try this one again in a little while.", "ml": "ഇത് നമുക്ക് കുറച്ചു കഴിഞ്ഞ് ഒന്നുകൂടി നോക്കാം." },
-  "again": { "en": "Remember this one? Let us try again.", "ml": "ഇത് ഓർമ്മയുണ്ടോ? ഒന്നുകൂടി നോക്കാം." },
-  "nextUp": { "en": "Next for you:", "ml": "അടുത്തത്:" },
-  "practiceFirst": { "en": "Some of these were tricky last time. Let us try them again, slowly.", "ml": "കഴിഞ്ഞ തവണ ഇവയിൽ ചിലത് അല്പം പ്രയാസമായിരുന്നു. നമുക്ക് പതുക്കെ ഒന്നുകൂടി നോക്കാം." },
-  "practice": { "en": "Practice time", "ml": "പരിശീലന സമയം" },
-  "tapGo": { "en": "Tap the green button and follow me!", "ml": "പച്ച ബട്ടൺ അമർത്തി എന്റെ കൂടെ വരൂ!" },
-  "pickLevel": { "en": "Tap the glowing level to start.", "ml": "തിളങ്ങുന്ന ലെവൽ അമർത്തി തുടങ്ങൂ." },
-  "allDone": { "en": "You finished everything here. Amazing!", "ml": "ഇവിടെയുള്ളതെല്ലാം നീ പൂർത്തിയാക്കി. അടിപൊളി!" },
-  "comingSoon": { "en": "Lessons are on the way!", "ml": "പാഠങ്ങൾ ഉടൻ വരും!" },
-  "timeUp": { "en": "That is enough learning for today. See you tomorrow!", "ml": "ഇന്നത്തേക്ക് ഇത്രയും മതി. നാളെ കാണാം!" },
-  "anotherWay": { "en": "Let me show you this another way.", "ml": "ഇത് മറ്റൊരു രീതിയിൽ കാണിച്ചു തരാം." },
-  "think": { "en": "Think about it, then tap the button.", "ml": "ആലോചിച്ചിട്ട് ബട്ടൺ അമർത്തൂ." }
+  "lookAgain": {
+    "en": [
+      "Look at it once more, slowly.",
+      "Look at the picture again, carefully.",
+      "Let us look again together.",
+      "Take another look."
+    ],
+    "ml": [
+      "പതുക്കെ ഒന്നുകൂടി നോക്കൂ.",
+      "ചിത്രം ഒന്നുകൂടി ശ്രദ്ധിച്ച് നോക്കൂ.",
+      "നമുക്ക് ഒരുമിച്ച് വീണ്ടും നോക്കാം.",
+      "ഒന്നുകൂടി നോക്കൂ."
+    ]
+  },
+  "tryLater": {
+    "en": [
+      "We will try this one again in a little while.",
+      "This one comes back a bit later.",
+      "Let us meet this question again soon.",
+      "We will come back to this one."
+    ],
+    "ml": [
+      "ഇത് നമുക്ക് കുറച്ചു കഴിഞ്ഞ് ഒന്നുകൂടി നോക്കാം.",
+      "ഈ ചോദ്യം കുറച്ചു കഴിഞ്ഞ് വീണ്ടും വരും.",
+      "ഈ ചോദ്യം നമുക്ക് ഉടൻ വീണ്ടും കാണാം.",
+      "ഇതിലേക്ക് നമ്മൾ തിരിച്ചു വരും."
+    ]
+  },
+  "again": {
+    "en": [
+      "Remember this one? Let us try again.",
+      "Here is that question again.",
+      "This one is back! You can do it now.",
+      "Let us try this one once more."
+    ],
+    "ml": [
+      "ഇത് ഓർമ്മയുണ്ടോ? ഒന്നുകൂടി നോക്കാം.",
+      "ആ ചോദ്യം വീണ്ടും വന്നു.",
+      "ഇത് തിരിച്ചെത്തി! ഇപ്പോൾ നിനക്ക് പറ്റും.",
+      "ഇത് ഒന്നുകൂടി ശ്രമിക്കാം."
+    ]
+  },
+  "nextUp": {
+    "en": "Next for you:",
+    "ml": "അടുത്തത്:"
+  },
+  "practiceFirst": {
+    "en": "Some of these were tricky last time. Let us try them again, slowly.",
+    "ml": "കഴിഞ്ഞ തവണ ഇവയിൽ ചിലത് അല്പം പ്രയാസമായിരുന്നു. നമുക്ക് പതുക്കെ ഒന്നുകൂടി നോക്കാം."
+  },
+  "practice": {
+    "en": "Practice time",
+    "ml": "പരിശീലന സമയം"
+  },
+  "tapGo": {
+    "en": [
+      "Tap Let's go when you're ready.",
+      "Whenever you're ready, tap Let's go.",
+      "Tap Let's go, and we'll start."
+    ],
+    "ml": [
+      "തയ്യാറാകുമ്പോൾ ലെറ്റ്സ് ഗോ അമർത്തൂ.",
+      "റെഡിയാകുമ്പോൾ ലെറ്റ്സ് ഗോ അമർത്തിക്കോളൂ."
+    ]
+  },
+  "pickLevel": {
+    "en": "Tap START to begin the next level.",
+    "ml": "അടുത്ത ലെവൽ തുടങ്ങാൻ START അമർത്തൂ."
+  },
+  "allDone": {
+    "en": "You finished everything here. Amazing!",
+    "ml": "ഇവിടെയുള്ളതെല്ലാം നീ പൂർത്തിയാക്കി. അടിപൊളി!"
+  },
+  "comingSoon": {
+    "en": "Lessons are on the way!",
+    "ml": "പാഠങ്ങൾ ഉടൻ വരും!"
+  },
+  "timeUp": {
+    "en": "That is enough learning for today. See you tomorrow!",
+    "ml": "ഇന്നത്തേക്ക് ഇത്രയും മതി. നാളെ കാണാം!"
+  },
+  "anotherWay": {
+    "en": [
+      "Let me show you this another way.",
+      "Let us look at it in a different way.",
+      "Here is another way to see it.",
+      "Let me tell it another way."
+    ],
+    "ml": [
+      "ഇത് മറ്റൊരു രീതിയിൽ കാണിച്ചു തരാം.",
+      "നമുക്ക് ഇത് വേറൊരു രീതിയിൽ നോക്കാം.",
+      "ഇത് കാണാൻ മറ്റൊരു വഴി ഇതാ.",
+      "ഞാൻ ഇത് വേറൊരു രീതിയിൽ പറയാം."
+    ]
+  },
+  "think": {
+    "en": "Think about it, then tap Show answer.",
+    "ml": "ആലോചിച്ചിട്ട് 'ഉത്തരം കാണിക്കൂ' അമർത്തൂ."
+  },
+  "praiseStrict": {
+    "en": [
+      "Correct. Good work.",
+      "Right. Well done.",
+      "That is correct.",
+      "Correct. Keep going."
+    ],
+    "ml": [
+      "ശരിയാണ്. നന്നായി.",
+      "ശരി. നന്നായി ചെയ്തു.",
+      "അത് ശരിയാണ്.",
+      "ശരിയാണ്. തുടരൂ."
+    ]
+  },
+  "oopsStrict": {
+    "en": [
+      "No, that is not right. Look carefully and try again.",
+      "Not correct. Read it again.",
+      "That is wrong. Think and try again."
+    ],
+    "ml": [
+      "അല്ല, അത് ശരിയല്ല. ശ്രദ്ധിച്ച് നോക്കി വീണ്ടും ശ്രമിക്കൂ.",
+      "ശരിയല്ല. വീണ്ടും വായിക്കൂ.",
+      "അത് തെറ്റാണ്. ആലോചിച്ച് വീണ്ടും ശ്രമിക്കൂ."
+    ]
+  },
+  "intro": {
+    "en": [
+      "Hello {name}! Are you ready? Let us learn something new today.",
+      "Hi {name}! I was waiting for you. Come, let us start.",
+      "Welcome back, {name}! Today's lesson is a fun one.",
+      "Hello hello! Sit comfortably, {name}, and look at the board with me.",
+      "Good to see you, {name}! Let us begin.",
+      "Hello! I am so happy you came. Let us learn together.",
+      "Ready? Take a deep breath. Here we go!",
+      "Hi there! Today I have something interesting to show you.",
+      "Welcome! Look at the board, and listen carefully.",
+      "Let us start our lesson. Eyes on the board!"
+    ],
+    "ml": [
+      "ഹലോ {name}! റെഡിയാണോ? ഇന്ന് നമുക്ക് പുതിയൊരു കാര്യം പഠിക്കാം.",
+      "ഹായ് {name}! ഞാൻ നിന്നെ കാത്തിരിക്കുകയായിരുന്നു. വാ, തുടങ്ങാം.",
+      "വീണ്ടും സ്വാഗതം, {name}! ഇന്നത്തെ പാഠം രസകരമാണ്.",
+      "ഹലോ ഹലോ! {name}, സുഖമായി ഇരിക്കൂ, എന്നോടൊപ്പം ബോർഡിലേക്ക് നോക്കൂ.",
+      "നിന്നെ കണ്ടതിൽ സന്തോഷം, {name}! നമുക്ക് തുടങ്ങാം.",
+      "ഹലോ! നീ വന്നതിൽ എനിക്ക് വളരെ സന്തോഷം. നമുക്ക് ഒരുമിച്ച് പഠിക്കാം.",
+      "റെഡിയാണോ? ഒന്ന് ദീർഘമായി ശ്വാസമെടുക്കൂ. തുടങ്ങാം!",
+      "ഹായ്! ഇന്ന് കാണിച്ചു തരാൻ എന്റെ കയ്യിൽ രസകരമായ ഒരു കാര്യമുണ്ട്.",
+      "സ്വാഗതം! ബോർഡിലേക്ക് നോക്കൂ, ശ്രദ്ധിച്ച് കേൾക്കൂ.",
+      "നമ്മുടെ പാഠം തുടങ്ങാം. കണ്ണുകൾ ബോർഡിലേക്ക്!"
+    ]
+  },
+  "welcome": {
+    "en": [
+      "Good {time}, {name}.",
+      "Hello {name}. Nice to see you again.",
+      "Hi {name}, good to see you.",
+      "Ah, {name}, there you are. Good {time}."
+    ],
+    "ml": [
+      "നമസ്കാരം, {name}.",
+      "{name}, വന്നല്ലോ. കണ്ടതിൽ സന്തോഷം.",
+      "ഹായ് {name}, വീണ്ടും കണ്ടതിൽ സന്തോഷം.",
+      "ആഹാ, {name} എത്തിയോ. നന്നായി."
+    ]
+  },
+  "welcomeNoName": {
+    "en": [
+      "Good {time}. Nice to see you again.",
+      "Hello again. Good to see you.",
+      "Hi there, good {time}."
+    ],
+    "ml": [
+      "നമസ്കാരം. വീണ്ടും കണ്ടതിൽ സന്തോഷം.",
+      "ഹായ്, വന്നല്ലോ. നന്നായി.",
+      "നമസ്കാരം, കൂട്ടുകാരാ."
+    ]
+  },
+  "nextLesson": {
+    "en": [
+      "Today, let's look at {title}.",
+      "Shall we do {title} today?",
+      "I thought we could do {title} next.",
+      "Next, we have {title}."
+    ],
+    "ml": [
+      "ഇന്ന് നമുക്ക് {title} നോക്കാം.",
+      "ഇന്ന് {title} പഠിച്ചാലോ?",
+      "അടുത്തത് {title} ആണ്.",
+      "നമുക്ക് ഇനി {title} നോക്കാം."
+    ]
+  }
 }

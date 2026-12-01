@@ -6,6 +6,7 @@ from pathlib import Path
 
 import ai
 import convert as cv
+import scol
 
 MATHS = cv.ROOT / "content" / "kerala-scert" / "class-3" / "maths"
 
@@ -95,6 +96,173 @@ class Studio(unittest.TestCase):
         ai.ask, ai.image = self.real_ask, self.real_image
         shutil.rmtree(cv.DATA)
         cv.DATA, cv.PROJECTS, cv.PUSH_ROOT, cv.JOBS = self.old
+
+    def test_busy_gemini_waits_then_tries_another_free_model(self):
+        urls, waits = [], []
+
+        def busy(url, body, headers, timeout=900):
+            urls.append(url)
+            if "gemini-flash-latest:" in url:
+                raise ai.AIError('503 from x: {"error": {"code": 503, "message": "This model is currently experiencing high demand."}}')
+            return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+        real, real_sleep = ai._post, ai.time.sleep
+        ai._post = busy
+        try:
+            r = ai._gemini("https://g", "gemini-flash-latest", {}, "k", sleep=waits.append)
+            self.assertEqual(r["candidates"][0]["content"]["parts"][0]["text"], "ok")
+            self.assertEqual(waits, [4, 12])  # tried again twice, after a wait
+            self.assertIn("gemini-3.8-flash:", urls[-1])  # then the next free model
+        finally:
+            ai._post = real
+            ai._RENAMED.clear()
+
+    def test_retired_gemini_model_switches_to_the_one_google_names(self):
+        urls = []
+
+        def fake_post(url, body, headers, timeout=900):
+            urls.append(url)
+            if "gemini-2.5-flash:" in url:
+                raise ai.AIError('404 from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent: '
+                                 '{ "error": { "code": 404, "message": "This model models/gemini-2.5-flash is no longer available '
+                                 'to new users. Please update your code to use models/gemini-3.8-flash for the latest features." } }')
+            return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+        real = ai._post
+        ai._post = fake_post
+        try:
+            p = {"name": "g", "kind": "gemini", "model": "gemini-2.5-flash", "api_key": "k"}
+            text, _ = ai.ask(p, "s", "u")
+            self.assertEqual(text, "ok")
+            self.assertIn("gemini-3.8-flash:", urls[-1])
+            ai.ask(p, "s", "u")  # next time it goes straight to the new model
+            self.assertIn("gemini-3.8-flash:", urls[-1])
+            self.assertEqual(len(urls), 3)
+            # The saved provider now shows the working model.
+            cv.save_providers([{**p, "id": "g"}])
+            self.assertEqual(cv.providers()[0]["model"], "gemini-3.8-flash")
+            # A retired model with no replacement named: Google's current Flash model.
+            urls.clear()
+
+            def no_name(url, body, headers, timeout=900):
+                urls.append(url)
+                if "gemini-1.5-pro:" in url:
+                    raise ai.AIError('404 from x: {"error": {"code": 404, "message": "models/gemini-1.5-pro is not found for API version v1beta"}}')
+                return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+            ai._post = no_name
+            ai.ask({"name": "g2", "kind": "gemini", "model": "gemini-1.5-pro", "api_key": "k"}, "s", "u")
+            self.assertIn("gemini-flash-latest:", urls[-1])
+        finally:
+            ai._post = real
+            ai._RENAMED.clear()
+
+    # ---------- the link to Scol (GitHub is faked; nothing leaves this computer) ----------
+
+    def _maths_project(self):
+        meta = cv.create({"board": "kerala-scert", "class": 3, "subject": "maths", "title": "t", "lang": "both"},
+                         from_content="kerala-scert/class-3/maths")
+        return meta["id"]
+
+    def test_preview_bundle_holds_this_textbooks_lessons_for_the_phone(self):
+        pid = self._maths_project()
+        ch = cv.chapters(pid)[0]
+        lid = scol.lesson_id(pid, ch["id"], ch["lessons"][0])
+        b = scol.preview_bundle(pid)
+        ids = [l["id"] for bd in b["boards"] for c in bd["classes"] for sb in c["subjects"]
+               for chp in sb.get("chapters", []) for l in chp.get("lessons", [])]
+        self.assertIn(lid, ids)
+        self.assertEqual(b["preview_problems"], [])
+
+    def test_publish_sends_only_approved_chapters_in_one_commit(self):
+        pid = self._maths_project()
+        chs = cv.chapters(pid)
+        meta = cv.load(pid)
+        for n in chs[0]["lessons"]:
+            meta["review"][f"{chs[0]['id']}/{n}"] = "approved"
+        cv.save(meta)
+        scol.save_settings({"github_token": "github_pat_TEST1234"})
+        calls = []
+
+        def fake(path, data=None, method=None, token=None):
+            calls.append((method or ("POST" if data is not None else "GET"), path, data))
+            self.assertEqual(token, "github_pat_TEST1234")
+            if path.startswith("/git/ref/heads/"):
+                return {"object": {"sha": "head"}}
+            if path.startswith("/git/commits/head"):
+                return {"tree": {"sha": "base"}}
+            if path == "/git/blobs":
+                return {"sha": f"b{len(calls)}"}
+            if path == "/git/trees":
+                return {"sha": "newtree"}
+            if path == "/git/commits":
+                return {"sha": "c0ffee1234"}
+            return {}
+        real = scol._api_json
+        scol._api_json = fake
+        try:
+            r = scol.publish(pid)
+        finally:
+            scol._api_json = real
+        self.assertEqual(r["published"], [chs[0]["id"]])
+        self.assertTrue(any(w.startswith(chs[1]["id"]) for w in r["waiting"]))
+        tree = next(c[2] for c in calls if c[1] == "/git/trees")
+        paths = [e["path"] for e in tree["tree"]]
+        self.assertIn(f"content/kerala-scert/class-3/maths/{chs[0]['id']}/chapter.json", paths)
+        self.assertFalse(any(f"/{chs[1]['id']}/" in p for p in paths))  # not approved: not sent
+        self.assertEqual(tree["base_tree"], "base")
+        self.assertEqual(calls[-1][:2], ("PATCH", "/git/refs/heads/main"))
+        self.assertEqual(calls[-1][2], {"sha": "c0ffee1234", "force": False})
+
+    def test_publish_needs_a_token_and_an_approved_chapter(self):
+        pid = self._maths_project()
+        with self.assertRaises(scol.ScolError):
+            scol.publish(pid)  # no token
+        scol.save_settings({"github_token": "github_pat_TEST1234"})
+        with self.assertRaises(scol.ScolError):
+            scol.publish(pid)  # nothing approved
+        self.assertTrue(scol.public_settings()["github_token"].endswith("1234"))
+        self.assertNotIn("TEST", scol.public_settings()["github_token"])
+
+    def test_sync_replaces_scol_lessons_and_keeps_the_inbox(self):
+        import tempfile
+        old_root = cv.ROOT
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            (tmp / "content" / "_inbox").mkdir(parents=True)
+            (tmp / "content" / "_inbox" / "mine.md").write_text("my notes")
+            (tmp / "content" / "gone.md").write_text("removed from Scol")
+            (tmp / "tools").mkdir()
+            cv.ROOT = tmp
+            checker = (old_root / "tools" / "build_content.py").read_bytes()
+            files = {"tools/build_content.py": checker, "content/kerala-scert/board.json": b'{"name": {"en": "Kerala"}}'}
+
+            def fake_api(path, data=None, method=None, token=None):
+                if path.startswith("/commits/"):
+                    return {"sha": "abcdef1234"}
+                return {"tree": [{"type": "blob", "path": p} for p in files] + [{"type": "blob", "path": "app/lib/main.dart"}]}
+
+            def fake_req(url, **kw):
+                return files[url.split("/abcdef1234/", 1)[1]]
+            real = scol._api_json, scol._req
+            scol._api_json, scol._req = fake_api, fake_req
+            try:
+                st = scol.sync()
+            finally:
+                scol._api_json, scol._req = real
+            self.assertEqual(st["synced_files"], 2)
+            self.assertTrue((tmp / "content" / "kerala-scert" / "board.json").is_file())
+            self.assertTrue((tmp / "content" / "_inbox" / "mine.md").is_file())
+            self.assertFalse((tmp / "content" / "gone.md").exists())
+            self.assertFalse((tmp / "app").exists())  # only lessons and the checker come over
+        finally:
+            cv.ROOT = old_root
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_phone_files_stay_inside_the_app_folder(self):
+        (cv.DATA / "phone").mkdir(parents=True)
+        (cv.DATA / "phone" / "index.html").write_text("<html>")
+        self.assertIsNotNone(scol.phone_file("index.html"))
+        self.assertIsNotNone(scol.phone_file(""))
+        self.assertIsNone(scol.phone_file("../settings.json"))
+        self.assertIsNone(scol.phone_file("../../convert.py"))
 
     def test_existing_maths_lessons_pass_studio_checks(self):
         files = sorted(MATHS.glob("*/*.md"))

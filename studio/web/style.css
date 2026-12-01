@@ -24,6 +24,8 @@ a { color: inherit; }
 .pill a.on { background: var(--violet); color: #fff; }
 .staging { margin-left: auto; font-size: 13px; color: var(--muted); background: #fff; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); }
 .staging::first-letter { color: var(--sun); }
+.staging { cursor: pointer; }
+.staging.ok::first-letter { color: #2BB673; }
 
 main { padding: 8px 24px 40px; max-width: 1680px; margin: 0 auto; }
 h1 { font-size: 40px; font-weight: 600; letter-spacing: -1px; margin: 12px 0 4px; }

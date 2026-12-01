@@ -13,6 +13,7 @@ from pathlib import Path
 
 import ai
 import convert as cv
+import scol
 
 WEB = Path(__file__).resolve().parent / "web"
 MAX_PDF = 200 * 1024 * 1024
@@ -260,6 +261,38 @@ def push(q, body, pid):
     return cv.push(pid)
 
 
+# ---------- the link to the Scol app ----------
+
+@route("GET", "/scol")
+def scol_status(q, body):
+    return {**scol.status(), **scol.public_settings()}
+
+
+@route("POST", "/scol/settings")
+def scol_settings(q, body):
+    return scol.save_settings(body)
+
+
+@route("POST", "/scol/sync")
+def scol_sync(q, body):
+    return scol.sync()
+
+
+@route("POST", "/scol/phone")
+def scol_phone(q, body):
+    return scol.get_phone()
+
+
+@route("GET", "/preview/([^/]+)")
+def preview(q, body, pid):
+    return scol.preview_bundle(pid)
+
+
+@route("POST", "/projects/([^/]+)/publish")
+def publish(q, body, pid):
+    return scol.publish(pid)
+
+
 class Handler(SimpleHTTPRequestHandler):
     # HTTP/1.0 closes the socket right after each reply, which on Windows can cut replies over 64 KB short
     protocol_version = "HTTP/1.1"
@@ -310,6 +343,9 @@ class Handler(SimpleHTTPRequestHandler):
             if cv.PROJECTS.resolve() in f.parents and f.parent.name == "images" and f.is_file():
                 return self._file(f)
             return self._send(404, {"error": "no such file"})
+        if self.path.startswith("/phone/"):  # the real Scol app, for the phone preview
+            f = scol.phone_file(urllib.parse.unquote(self.path[len("/phone/"):].split("?")[0]))
+            return self._file(f) if f else self._send(404, {"error": "the Scol app is not downloaded yet (Scol page)"})
         if self.path.split("?")[0] == "/logo.png":
             return self._file(cv.ROOT / "app" / "branding" / "logo.png")
         return super().do_GET()
@@ -317,7 +353,12 @@ class Handler(SimpleHTTPRequestHandler):
     def _file(self, f):
         data = f.read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", self.guess_type(str(f)))
+        kind = self.guess_type(str(f))
+        if str(f).endswith(".wasm"):
+            kind = "application/wasm"  # the app's graphics engine needs this exact type
+        elif str(f).endswith((".js", ".mjs")):
+            kind = "text/javascript"
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
