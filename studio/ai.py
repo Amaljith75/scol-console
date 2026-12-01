@@ -53,12 +53,13 @@ _RENAMED = {}
 
 
 GEMINI_FALLBACK = "gemini-flash-latest"  # Google's alias for its current Flash model
+# Free models to try, in order, when the chosen one is busy ("high demand", 503) or out of quota (429).
+GEMINI_BACKUPS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest"]
+_WAITS = (4, 12)  # seconds to wait before trying a busy model again
 
 
-def _gemini(base, model, body, key):
-    """Calls a Gemini model. When Google says a model is no longer available, switches on its own: to the
-    model Google names ("Please update your code to use models/gemini-..."), or else to Google's current
-    Flash model, and keeps using it. So an old model name in a provider never stops a conversion."""
+def _gemini_once(base, model, body, key):
+    """Calls one Gemini model. A retired model switches to the one Google names (or its current Flash)."""
     model = _RENAMED.get(model, model)
     try:
         return _post(f"{base}/v1beta/models/{model}:generateContent", body, {"x-goog-api-key": key})
@@ -73,6 +74,30 @@ def _gemini(base, model, body, key):
             raise
         _RENAMED[model] = new
         return _post(f"{base}/v1beta/models/{new}:generateContent", body, {"x-goog-api-key": key})
+
+
+def _busy(e):
+    return str(e).startswith(("503", "429", "500")) or "high demand" in str(e) or "overloaded" in str(e).lower()
+
+
+def _gemini(base, model, body, key, sleep=time.sleep):
+    """Calls Gemini and copes on its own: a retired model switches to its replacement; a busy model
+    (503 "high demand", 429 out of quota) is tried again after a short wait, and then the other free
+    Gemini models are tried in turn. Only when every one is busy does the error reach the page."""
+    tried = []
+    for m in [model] + [b for b in GEMINI_BACKUPS if b != _RENAMED.get(model, model) and b != model]:
+        for wait in (0,) + (_WAITS if m == model else ()):
+            if wait:
+                sleep(wait)
+            try:
+                return _gemini_once(base, m, body, key)
+            except AIError as e:
+                if not _busy(e):
+                    raise
+                tried.append(f"{m}: {str(e)[:120]}")
+                if str(e).startswith("429"):
+                    break  # out of quota: waiting a few seconds will not help; next model
+    raise AIError("Every Gemini model was busy or out of quota. Try again in a few minutes. " + " | ".join(tried[-3:]))
 
 
 def ask(p, system, user, pdf=None, temperature=0.3):

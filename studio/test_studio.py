@@ -97,6 +97,25 @@ class Studio(unittest.TestCase):
         shutil.rmtree(cv.DATA)
         cv.DATA, cv.PROJECTS, cv.PUSH_ROOT, cv.JOBS = self.old
 
+    def test_busy_gemini_waits_then_tries_another_free_model(self):
+        urls, waits = [], []
+
+        def busy(url, body, headers, timeout=900):
+            urls.append(url)
+            if "gemini-flash-latest:" in url:
+                raise ai.AIError('503 from x: {"error": {"code": 503, "message": "This model is currently experiencing high demand."}}')
+            return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+        real, real_sleep = ai._post, ai.time.sleep
+        ai._post = busy
+        try:
+            r = ai._gemini("https://g", "gemini-flash-latest", {}, "k", sleep=waits.append)
+            self.assertEqual(r["candidates"][0]["content"]["parts"][0]["text"], "ok")
+            self.assertEqual(waits, [4, 12])  # tried again twice, after a wait
+            self.assertIn("gemini-3.8-flash:", urls[-1])  # then the next free model
+        finally:
+            ai._post = real
+            ai._RENAMED.clear()
+
     def test_retired_gemini_model_switches_to_the_one_google_names(self):
         urls = []
 
