@@ -396,7 +396,16 @@ def improve_lesson(pid, cid, name, note):
 
 def providers():
     f = DATA / "providers.json"
-    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else []
+    ps = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else []
+    # A Gemini model Google retired, and the console switched away from: show and keep the new one.
+    changed = False
+    for p in ps:
+        new = ai._RENAMED.get(p.get("model", ""))
+        if new and (p.get("kind") or "").lower().startswith(("gemini", "google")):
+            p["model"], changed = new, True
+    if changed:
+        f.write_text(json.dumps(ps, indent=1), encoding="utf-8")
+    return ps
 
 
 def provider(pid):

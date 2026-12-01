@@ -117,6 +117,20 @@ class Studio(unittest.TestCase):
             ai.ask(p, "s", "u")  # next time it goes straight to the new model
             self.assertIn("gemini-3.8-flash:", urls[-1])
             self.assertEqual(len(urls), 3)
+            # The saved provider now shows the working model.
+            cv.save_providers([{**p, "id": "g"}])
+            self.assertEqual(cv.providers()[0]["model"], "gemini-3.8-flash")
+            # A retired model with no replacement named: Google's current Flash model.
+            urls.clear()
+
+            def no_name(url, body, headers, timeout=900):
+                urls.append(url)
+                if "gemini-1.5-pro:" in url:
+                    raise ai.AIError('404 from x: {"error": {"code": 404, "message": "models/gemini-1.5-pro is not found for API version v1beta"}}')
+                return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+            ai._post = no_name
+            ai.ask({"name": "g2", "kind": "gemini", "model": "gemini-1.5-pro", "api_key": "k"}, "s", "u")
+            self.assertIn("gemini-flash-latest:", urls[-1])
         finally:
             ai._post = real
             ai._RENAMED.clear()

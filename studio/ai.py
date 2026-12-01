@@ -52,19 +52,27 @@ def _post(url, body, headers, timeout=900):
 _RENAMED = {}
 
 
+GEMINI_FALLBACK = "gemini-flash-latest"  # Google's alias for its current Flash model
+
+
 def _gemini(base, model, body, key):
-    """Calls a Gemini model. When Google says a model is no longer available and names the one to use
-    instead ("Please update your code to use models/gemini-..."), retries once with that model and keeps
-    using it, so an old model name in a provider does not stop a conversion."""
+    """Calls a Gemini model. When Google says a model is no longer available, switches on its own: to the
+    model Google names ("Please update your code to use models/gemini-..."), or else to Google's current
+    Flash model, and keeps using it. So an old model name in a provider never stops a conversion."""
     model = _RENAMED.get(model, model)
     try:
         return _post(f"{base}/v1beta/models/{model}:generateContent", body, {"x-goog-api-key": key})
     except AIError as e:
-        m = re.search(r"use models/([A-Za-z0-9._-]+)", str(e))
-        if not str(e).startswith("404") or not m or m.group(1) == model:
+        text = str(e)
+        retired = text.startswith("404") and ("no longer available" in text or "not found" in text.lower())
+        if not retired:
             raise
-        _RENAMED[model] = m.group(1)
-        return _post(f"{base}/v1beta/models/{m.group(1)}:generateContent", body, {"x-goog-api-key": key})
+        m = re.search(r"use models/([A-Za-z0-9._-]+)", text)
+        new = m.group(1) if m else GEMINI_FALLBACK
+        if new == model:
+            raise
+        _RENAMED[model] = new
+        return _post(f"{base}/v1beta/models/{new}:generateContent", body, {"x-goog-api-key": key})
 
 
 def ask(p, system, user, pdf=None, temperature=0.3):
